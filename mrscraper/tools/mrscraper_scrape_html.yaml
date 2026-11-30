@@ -23,11 +23,11 @@ parameters:
   label:
     en_US: Browser Rendering
   human_description:
-    en_US: 'Whether to load the page in a browser: true always does and false never does. Omit it to load
-      the page without a browser first and switch to a browser automatically if the request is blocked.'
-  llm_description: 'Whether to load the page in a browser: true always does and false never does. Omit
-    it to load the page without a browser first and switch to a browser automatically if the request is
-    blocked.'
+    en_US: 'Whether to load the page in a browser: true enables it, false disables it unless required.
+      Omit to try without a browser first and switch automatically if blocked. waitForSelector forces
+      true.'
+  llm_description: 'Whether to load the page in a browser: true enables it, false disables it unless required.
+    Omit to try without a browser first and switch automatically if blocked. waitForSelector forces true.'
   form: llm
   default: auto
   options:
@@ -36,20 +36,20 @@ parameters:
       en_US: Auto
   - value: 'true'
     label:
-      en_US: Always
+      en_US: 'True'
   - value: 'false'
     label:
-      en_US: Never
+      en_US: 'False'
 - name: timeout
   type: number
   required: false
   label:
     en_US: Timeout
   human_description:
-    en_US: Maximum seconds to wait for the scrape, from 1 to 330. The HTTP request allows 30 additional
-      seconds.
-  llm_description: Maximum seconds to wait for the scrape, from 1 to 330. The HTTP request allows 30 additional
-    seconds.
+    en_US: Maximum seconds to wait for the page to fully load before the request times out. Increase for
+      slow or complex pages.
+  llm_description: Maximum seconds to wait for the page to fully load before the request times out. Increase
+    for slow or complex pages.
   form: llm
   default: 300
   min: 1
@@ -61,9 +61,8 @@ parameters:
   label:
     en_US: Warm Start
   human_description:
-    en_US: Whether to open the site's home page first to warm the session before loading the target URL.
-  llm_description: Whether to open the site's home page first to warm the session before loading the target
-    URL.
+    en_US: Warm up session before going directly to the target URL.
+  llm_description: Warm up session before going directly to the target URL.
   form: llm
   default: false
 - name: block_resources
@@ -72,8 +71,10 @@ parameters:
   label:
     en_US: Block Resources
   human_description:
-    en_US: Whether to block images, fonts, and stylesheets while loading the page.
-  llm_description: Whether to block images, fonts, and stylesheets while loading the page.
+    en_US: Block images, fonts, and stylesheets from loading. Speeds up scraping and reduces bandwidth
+      usage.
+  llm_description: Block images, fonts, and stylesheets from loading. Speeds up scraping and reduces bandwidth
+    usage.
   form: llm
   default: false
 - name: wait_for_selector
@@ -82,9 +83,12 @@ parameters:
   label:
     en_US: Wait For Selector
   human_description:
-    en_US: CSS selector or text to wait for on the page before returning the result, up to 500 characters.
-  llm_description: CSS selector or text to wait for on the page before returning the result, up to 500
-    characters.
+    en_US: Pause until a specific CSS selector or text appears on the page. Useful for content that loads
+      asynchronously after the initial page load. Requires a rendered page. Setting this parameter automatically
+      forces browserRendering to true.
+  llm_description: Pause until a specific CSS selector or text appears on the page. Useful for content
+    that loads asynchronously after the initial page load. Requires a rendered page. Setting this parameter
+    automatically forces browserRendering to true.
   form: llm
 - name: geo_code
   type: string
@@ -101,10 +105,10 @@ parameters:
   label:
     en_US: Max Age
   human_description:
-    en_US: Return a cached result of the same request when it is newer than the selected age. A cached
-      result costs the same tokens as the original scrape.
+    en_US: Return a cached result of the same request when it is newer than the selected age. Set to 0
+      to always fetch fresh results. A cached result costs the same tokens as the original scrape.
   llm_description: Return a cached result of the same request when it is newer than the selected age.
-    A cached result costs the same tokens as the original scrape.
+    Set to 0 to always fetch fresh results. A cached result costs the same tokens as the original scrape.
   form: llm
   default: 0
   min: 0
@@ -122,19 +126,46 @@ parameters:
   min: 0
   precision: 0
 - name: screenshot
-  type: string
+  type: boolean
   required: false
   label:
     en_US: Screenshot
   human_description:
-    en_US: 'Screenshot to capture with the HTML: false for none, full for the entire page, top for the
-      first viewport, or a WIDTHxHEIGHT viewport from 100 to 3840 pixels with an optional -ZOOM percent
-      from 25 to 300, such as 1280x800 or 1920x1080-75. Setting a screenshot also sends browserRendering=true.'
-  llm_description: 'Screenshot to capture with the HTML: false for none, full for the entire page, top
-    for the first viewport, or a WIDTHxHEIGHT viewport from 100 to 3840 pixels with an optional -ZOOM
-    percent from 25 to 300, such as 1280x800 or 1920x1080-75. Setting a screenshot also sends browserRendering=true.'
+    en_US: Capture a screenshot too (forces browser rendering). Set to true to include a screenshot, or
+      false (default) for none.
+  llm_description: Capture a screenshot too (forces browser rendering). Set to true to include a screenshot,
+    or false (default) for none.
   form: llm
-  default: 'false'
+  default: false
+- name: token_cap
+  type: number
+  required: false
+  label:
+    en_US: Token Cap
+  human_description:
+    en_US: Maximum total tokens the scrape and its retries can use. Automatic retries are bounded by this
+      cap, so the total tokens for a single run stay at or below the value you set. Omit for no limit.
+  llm_description: Maximum total tokens the scrape and its retries can use. Automatic retries are bounded
+    by this cap, so the total tokens for a single run stay at or below the value you set. Omit for no
+    limit.
+  form: llm
+  min: 1
+  precision: 0
+- name: cookies
+  type: string
+  required: false
+  label:
+    en_US: Cookies
+  human_description:
+    en_US: Cookies to send to the target site, as name=value pairs separated by semicolons (URL-encoded),
+      for pages behind a login session. The gateway sends them as the Cookie header and never forwards
+      the parameter itself. A standard Cookie request header works too; this parameter wins when both
+      are sent. Requests with cookies skip the result cache.
+  llm_description: Cookies to send to the target site, as name=value pairs separated by semicolons (URL-encoded),
+    for pages behind a login session. The gateway sends them as the Cookie header and never forwards the
+    parameter itself. A standard Cookie request header works too; this parameter wins when both are sent.
+    Requests with cookies skip the result cache.
+  form: llm
 extra:
   python:
     source: tools/mrscraper_scrape_html.py

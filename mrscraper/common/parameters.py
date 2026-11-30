@@ -17,15 +17,17 @@ from common.validation import (
     optional_bounded_string,
     optional_country_code,
     optional_integer,
+    optional_string,
     optional_tristate,
     screenshot_area,
-    screenshot_capture,
+    screenshot_flag,
     web_url,
 )
 
 MAX_TIMEOUT = 330
 MAX_SELECTOR_LENGTH = 500
 MAX_CACHE_AGE_MS = 604_800_000
+MIN_TOKEN_CAP = 1
 MAX_QUERY_LENGTH = 1000
 MIN_SEARCH_RESULTS = 10
 MAX_SEARCH_RESULTS = 100
@@ -52,6 +54,9 @@ def _page(parameters: dict[str, Any]) -> dict[str, Any]:
         ),
         "geo_code": optional_country_code(parameters.get("geo_code"), "geo_code"),
         "max_retries": optional_integer(parameters.get("max_retries"), "max_retries", minimum=0),
+        "token_cap": optional_integer(
+            parameters.get("token_cap"), "token_cap", minimum=MIN_TOKEN_CAP
+        ),
     }
     return result | {name: value for name, value in optional.items() if value is not None}
 
@@ -63,9 +68,18 @@ def _loading(parameters: dict[str, Any]) -> dict[str, Any]:
         "block_resources": _flag(parameters, "block_resources", False),
     }
     browser_rendering = optional_tristate(parameters.get("browser_rendering"), "browser_rendering")
+    if "wait_for_selector" in result:
+        # A selector needs a rendered page, so waitForSelector always sends browserRendering=true.
+        browser_rendering = True
     if browser_rendering is not None:
         result["browser_rendering"] = browser_rendering
     return result
+
+
+def _cookies(parameters: dict[str, Any]) -> dict[str, Any]:
+    """Cookies for HTML, Markdown, and screenshots: trimmed, and omitted when empty."""
+    cookies = optional_string(parameters.get("cookies"), "cookies")
+    return {} if cookies is None else {"cookies": cookies}
 
 
 def status_parameters(parameters: dict[str, Any]) -> dict[str, Any]:
@@ -74,21 +88,20 @@ def status_parameters(parameters: dict[str, Any]) -> dict[str, Any]:
 
 def scrape_html_parameters(parameters: dict[str, Any]) -> dict[str, Any]:
     result = _loading(parameters)
-    capture = screenshot_capture(parameters.get("screenshot"), "screenshot")
-    if capture is not False:
+    screenshot = screenshot_flag(parameters.get("screenshot"), "screenshot")
+    if screenshot:
         # A screenshot needs a rendered page, so it always sends browserRendering=true.
         result["browser_rendering"] = True
-    return result | {"screenshot": capture}
+    return result | {"screenshot": screenshot} | _cookies(parameters)
 
 
 def scrape_markdown_parameters(parameters: dict[str, Any]) -> dict[str, Any]:
-    return _loading(parameters)
+    return _loading(parameters) | _cookies(parameters)
 
 
 def get_screenshot_parameters(parameters: dict[str, Any]) -> dict[str, Any]:
-    return _page(parameters) | {
-        "screenshot": screenshot_area(parameters.get("screenshot"), "screenshot")
-    }
+    area = screenshot_area(parameters.get("screenshot"), "screenshot")
+    return _page(parameters) | {"screenshot": area} | _cookies(parameters)
 
 
 def scrape_brand_parameters(parameters: dict[str, Any]) -> dict[str, Any]:

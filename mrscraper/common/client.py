@@ -1,12 +1,18 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any
-from urllib.parse import quote, quote_plus, urlencode
+from urllib.parse import quote, quote_plus, urlencode, urlsplit
 
 import httpx
 
-API_URL = "https://api.mrscraper.com"
+# httpx logs every request URL at INFO, and page tool URLs carry the cookies value, so the
+# HTTP client loggers stay at WARNING even when the host logs at INFO or DEBUG.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
+
+API_URL = "https://api.mrscraper.com/"
 ACCOUNT_URL = "https://api.app.mrscraper.com/api/v1/subscription-accounts"
 DEFAULT_JSON_PROMPT = "Extract all data as complete as possible."
 STATUS_TIMEOUT = 600.0
@@ -73,18 +79,23 @@ class MrscraperClient:
         if not isinstance(token, str) or not token.strip():
             raise MrscraperAPIError("MrScraper API token is required.")
         self._token = token.strip()
+        # Values that errors never echo: the token, cookie values, and request URLs.
+        self._secrets: list[str] = [self._token]
 
     def invoke(self, operation: str, parameters: dict[str, Any]) -> Any:
         if operation not in OPERATIONS:
             raise ValueError("Unsupported MrScraper operation.")
+        cookies = parameters.get("cookies")
+        self._secrets = [self._token, *([cookies] if isinstance(cookies, str) else [])]
         try:
             return getattr(self, operation)(**parameters)
-        except (MrscraperAPIError, httpx.HTTPError, ValueError) as exc:
-            secrets = [self._token]
+        except (MrscraperAPIError, httpx.HTTPError, httpx.InvalidURL, ValueError) as exc:
             message = str(exc)
-            if isinstance(exc, httpx.HTTPError):
+            # InvalidURL is not an HTTPError: httpx raises it before sending, for example for a
+            # URL that a very large cookies value makes too long.
+            if isinstance(exc, httpx.HTTPError | httpx.InvalidURL):
                 message = f"MrScraper request failed: {type(exc).__name__}: {exc}"
-            raise MrscraperAPIError(sanitize_error(message, secrets)) from None
+            raise MrscraperAPIError(sanitize_error(message, self._secrets)) from None
 
     def _headers(self) -> dict[str, str]:
         return {
@@ -97,7 +108,8 @@ class MrscraperClient:
     # Status
 
     def status(self) -> Any:
-        """Return the raw account status API response body."""
+        """Return the raw account status API response without summarizing, redacting body
+        fields, or adding calculated fields."""
         return self._request("GET", ACCOUNT_URL, timeout=STATUS_TIMEOUT)
 
     # Page services
@@ -111,6 +123,7 @@ class MrscraperClient:
         geo_code: str | None = None,
         max_age: int = 0,
         max_retries: int | None = None,
+        token_cap: int | None = None,
         browser_rendering: bool | None = None,
         warm_start: bool | None = None,
         block_resources: bool | None = None,
@@ -125,6 +138,7 @@ class MrscraperClient:
             "geoCode": geo_code,
             # Results are always saved to the dashboard; saveResult is not an input.
             "saveResult": True,
+            "tokenCap": token_cap,
             "maxAge": max_age,
             "maxRetries": max_retries,
         }
@@ -140,35 +154,46 @@ class MrscraperClient:
         """Place a service's fixed fields right after url."""
         return {"url": fields["url"], **fixed} | {k: v for k, v in fields.items() if k != "url"}
 
+    @staticmethod
+    def _cookies(cookies: str | None) -> dict[str, Any]:
+        """Send cookies as the last query field, and only when set."""
+        return {} if cookies is None else {"cookies": cookies}
+
     def scrape_html(
         self,
         *,
         warm_start: bool = False,
         block_resources: bool = False,
-        screenshot: str | bool = False,
+        screenshot: bool = False,
+        cookies: str | None = None,
         **page: Any,
     ) -> Any:
         """Retrieve the raw HTML of a page. Browser rendering is optional."""
         fields = self._page_fields(warm_start=warm_start, block_resources=block_resources, **page)
-        return self._page_request(
-            self._after_url({"html": True, "markdown": False}, fields) | {"screenshot": screenshot}
-        )
+        params = self._after_url({"html": True, "markdown": False}, fields)
+        return self._page_request(params | {"screenshot": screenshot} | self._cookies(cookies))
 
     def scrape_markdown(
-        self, *, warm_start: bool = False, block_resources: bool = False, **page: Any
+        self,
+        *,
+        warm_start: bool = False,
+        block_resources: bool = False,
+        cookies: str | None = None,
+        **page: Any,
     ) -> Any:
         """Retrieve a page as clean Markdown. Browser rendering is optional."""
         fields = self._page_fields(warm_start=warm_start, block_resources=block_resources, **page)
-        return self._page_request(
-            self._after_url({"markdown": True, "html": False, "screenshot": False}, fields)
-        )
+        params = self._after_url({"markdown": True, "html": False, "screenshot": False}, fields)
+        return self._page_request(params | self._cookies(cookies))
 
-    def get_screenshot(self, *, screenshot: str = "full", **page: Any) -> Any:
-        """Capture a base64 PNG screenshot of the full page, the first viewport, or a viewport."""
+    def get_screenshot(
+        self, *, screenshot: str = "full", cookies: str | None = None, **page: Any
+    ) -> Any:
+        """Capture a base64 PNG screenshot of the full page, the first viewport, or a custom
+        viewport. Browser rendering is always enabled."""
         fields = self._page_fields(browser_rendering=True, **page)
-        return self._page_request(
-            self._after_url({"screenshot": screenshot, "html": False, "markdown": False}, fields)
-        )
+        fixed = {"screenshot": screenshot, "html": False, "markdown": False}
+        return self._page_request(self._after_url(fixed, fields) | self._cookies(cookies))
 
     def scrape_json(
         self,
@@ -186,6 +211,7 @@ class MrscraperClient:
             "screenshot": screenshot
         }
         timeout = float(params["timeout"] + TRANSPORT_GRACE_SECONDS)
+        # Like the CLI, measure the whole GET URL: https://api.mrscraper.com/? and the query.
         endpoint = _endpoint(params)
         if len(endpoint) <= MAX_GET_URL_LENGTH:
             return self._request("GET", endpoint, timeout=timeout)
@@ -201,7 +227,8 @@ class MrscraperClient:
         )
 
     def web_search(self, *, query: str, country: str | None = None, num_results: int = 10) -> Any:
-        """Search the web and return ranked results."""
+        """Search the web and return ranked results with titles, URLs, descriptions, and
+        sources."""
         params: dict[str, Any] = {"action": "websearch", "query": query}
         if country is not None:
             params["country"] = country
@@ -216,6 +243,8 @@ class MrscraperClient:
         timeout: float,
         payload: dict[str, Any] | None = None,
     ) -> Any:
+        # The request URL can carry cookie values, so errors never echo it or its query.
+        self._secrets.extend((url, urlsplit(url).query))
         with httpx.Client(transport=self.transport, timeout=timeout) as client:
             response = client.request(
                 method,
@@ -226,7 +255,8 @@ class MrscraperClient:
         if response.status_code == 401:
             raise MrscraperAPIError(UNAUTHORIZED_MESSAGE)
         if response.is_error:
-            detail = response.text.strip()[:500]
+            # Redact before truncating so that a cut-off secret cannot slip through.
+            detail = sanitize_error(response.text.strip(), self._secrets)[:500]
             message = f"MrScraper API returned HTTP {response.status_code}."
             raise MrscraperAPIError(f"{message} {detail}" if detail else message)
         return self._parse(response)

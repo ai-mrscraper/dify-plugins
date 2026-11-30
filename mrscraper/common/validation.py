@@ -73,14 +73,6 @@ def boolean(value: Any, name: str, *, default: bool) -> bool:
     return candidate
 
 
-def choice(value: Any, name: str, allowed: set[str], *, default: str | None = None) -> str:
-    candidate = default if value is None else value
-    if not isinstance(candidate, str) or candidate not in allowed:
-        values = ", ".join(sorted(allowed))
-        raise ParameterValidationError(f"{name} must be one of: {values}.")
-    return candidate
-
-
 def optional_country_code(value: Any, name: str) -> str | None:
     """Return a lowercase two-letter code, or None when the input is empty."""
     candidate = optional_string(value, name)
@@ -104,7 +96,8 @@ def optional_tristate(value: Any, name: str) -> bool | None:
         return None
     if isinstance(value, bool):
         return value
-    if value in {"true", "false"}:
+    # Check the type first: set membership raises TypeError for unhashable values.
+    if isinstance(value, str) and value in {"true", "false"}:
         return value == "true"
     raise ParameterValidationError(f"{name} must be auto, true, or false.")
 
@@ -122,9 +115,11 @@ _AREA_HINT = (
 
 def _is_screenshot_area(value: Any) -> bool:
     """True for full, top, or a WIDTHxHEIGHT viewport with an optional -ZOOM percent."""
+    if not isinstance(value, str):
+        return False
     if value in {"full", "top"}:
         return True
-    match = _VIEWPORT.fullmatch(value) if isinstance(value, str) else None
+    match = _VIEWPORT.fullmatch(value)
     if not match:
         return False
     width, height = int(match[1]), int(match[2])
@@ -132,13 +127,21 @@ def _is_screenshot_area(value: Any) -> bool:
     return 100 <= width <= 3840 and 100 <= height <= 3840 and 25 <= zoom <= 300
 
 
-def screenshot_capture(value: Any, name: str) -> str | bool:
-    """Accept false (or an empty input), full, top, or WIDTHxHEIGHT with an optional -ZOOM."""
-    if value is None or value is False or value in {"", "false"}:
+def screenshot_flag(value: Any, name: str) -> bool:
+    """Accept a boolean or the strings true and false in any case; an empty input is false.
+
+    A saved capture value (full, top, or a WIDTHxHEIGHT viewport with an optional -ZOOM)
+    counts as true, so workflows that saved one keep capturing a screenshot.
+    """
+    if value is None or value == "":
         return False
-    if _is_screenshot_area(value):
+    if isinstance(value, bool):
         return value
-    raise ParameterValidationError(f"{name} must be false, full, top, or {_AREA_HINT}.")
+    if isinstance(value, str) and value.lower() in {"true", "false"}:
+        return value.lower() == "true"
+    if _is_screenshot_area(value):
+        return True
+    raise ParameterValidationError(f"{name} must be true or false.")
 
 
 def screenshot_area(value: Any, name: str) -> str:

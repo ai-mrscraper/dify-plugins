@@ -5,10 +5,8 @@ identity:
     en_US: Scrape JSON
 description:
   human:
-    en_US: 'Extract structured JSON from a page using a natural-language prompt. Append Json Schema: and
-      a JSON schema to shape the output.'
-  llm: 'Extract structured JSON from a page using a natural-language prompt. Append Json Schema: and a
-    JSON schema to shape the output.'
+    en_US: Extract structured JSON from a page using a natural-language prompt.
+  llm: Extract structured JSON from a page using a natural-language prompt.
 parameters:
 - name: url
   type: string
@@ -25,10 +23,10 @@ parameters:
   label:
     en_US: Prompt
   human_description:
-    en_US: 'Instructions describing the data to extract. Append Json Schema: and a JSON schema to shape
-      the output.'
-  llm_description: 'Instructions describing the data to extract. Append Json Schema: and a JSON schema
-    to shape the output.'
+    en_US: Describe the data shape you want back (e.g. fields like title, price, rating). This prompt
+      only parses the scraped content. It cannot instruct the scraper flow itself.
+  llm_description: Describe the data shape you want back (e.g. fields like title, price, rating). This
+    prompt only parses the scraped content. It cannot instruct the scraper flow itself.
   form: llm
   default: Extract all data as complete as possible.
 - name: html
@@ -47,11 +45,11 @@ parameters:
   label:
     en_US: Browser Rendering
   human_description:
-    en_US: 'Whether to load the page in a browser: true always does and false never does. Omit it to load
-      the page without a browser first and switch to a browser automatically if the request is blocked.'
-  llm_description: 'Whether to load the page in a browser: true always does and false never does. Omit
-    it to load the page without a browser first and switch to a browser automatically if the request is
-    blocked.'
+    en_US: 'Whether to load the page in a browser: true enables it, false disables it unless required.
+      Omit to try without a browser first and switch automatically if blocked. waitForSelector forces
+      true.'
+  llm_description: 'Whether to load the page in a browser: true enables it, false disables it unless required.
+    Omit to try without a browser first and switch automatically if blocked. waitForSelector forces true.'
   form: llm
   default: auto
   options:
@@ -60,20 +58,20 @@ parameters:
       en_US: Auto
   - value: 'true'
     label:
-      en_US: Always
+      en_US: 'True'
   - value: 'false'
     label:
-      en_US: Never
+      en_US: 'False'
 - name: timeout
   type: number
   required: false
   label:
     en_US: Timeout
   human_description:
-    en_US: Maximum seconds to wait for the scrape, from 1 to 330. The HTTP request allows 30 additional
-      seconds.
-  llm_description: Maximum seconds to wait for the scrape, from 1 to 330. The HTTP request allows 30 additional
-    seconds.
+    en_US: Maximum seconds to wait for the page to fully load before the request times out. Increase for
+      slow or complex pages.
+  llm_description: Maximum seconds to wait for the page to fully load before the request times out. Increase
+    for slow or complex pages.
   form: llm
   default: 300
   min: 1
@@ -85,9 +83,8 @@ parameters:
   label:
     en_US: Warm Start
   human_description:
-    en_US: Whether to open the site's home page first to warm the session before loading the target URL.
-  llm_description: Whether to open the site's home page first to warm the session before loading the target
-    URL.
+    en_US: Warm up session before going directly to the target URL.
+  llm_description: Warm up session before going directly to the target URL.
   form: llm
   default: false
 - name: block_resources
@@ -96,8 +93,10 @@ parameters:
   label:
     en_US: Block Resources
   human_description:
-    en_US: Whether to block images, fonts, and stylesheets while loading the page.
-  llm_description: Whether to block images, fonts, and stylesheets while loading the page.
+    en_US: Block images, fonts, and stylesheets from loading. Speeds up scraping and reduces bandwidth
+      usage.
+  llm_description: Block images, fonts, and stylesheets from loading. Speeds up scraping and reduces bandwidth
+    usage.
   form: llm
   default: false
 - name: wait_for_selector
@@ -106,9 +105,12 @@ parameters:
   label:
     en_US: Wait For Selector
   human_description:
-    en_US: CSS selector or text to wait for on the page before returning the result, up to 500 characters.
-  llm_description: CSS selector or text to wait for on the page before returning the result, up to 500
-    characters.
+    en_US: Pause until a specific CSS selector or text appears on the page. Useful for content that loads
+      asynchronously after the initial page load. Requires a rendered page. Setting this parameter automatically
+      forces browserRendering to true.
+  llm_description: Pause until a specific CSS selector or text appears on the page. Useful for content
+    that loads asynchronously after the initial page load. Requires a rendered page. Setting this parameter
+    automatically forces browserRendering to true.
   form: llm
 - name: geo_code
   type: string
@@ -125,10 +127,10 @@ parameters:
   label:
     en_US: Max Age
   human_description:
-    en_US: Return a cached result of the same request when it is newer than the selected age. A cached
-      result costs the same tokens as the original scrape.
+    en_US: Return a cached result of the same request when it is newer than the selected age. Set to 0
+      to always fetch fresh results. A cached result costs the same tokens as the original scrape.
   llm_description: Return a cached result of the same request when it is newer than the selected age.
-    A cached result costs the same tokens as the original scrape.
+    Set to 0 to always fetch fresh results. A cached result costs the same tokens as the original scrape.
   form: llm
   default: 0
   min: 0
@@ -155,6 +157,20 @@ parameters:
   llm_description: Whether to include a base64 screenshot in the response.
   form: llm
   default: false
+- name: token_cap
+  type: number
+  required: false
+  label:
+    en_US: Token Cap
+  human_description:
+    en_US: Maximum total tokens the scrape and its retries can use. Automatic retries are bounded by this
+      cap, so the total tokens for a single run stay at or below the value you set. Omit for no limit.
+  llm_description: Maximum total tokens the scrape and its retries can use. Automatic retries are bounded
+    by this cap, so the total tokens for a single run stay at or below the value you set. Omit for no
+    limit.
+  form: llm
+  min: 1
+  precision: 0
 extra:
   python:
     source: tools/mrscraper_scrape_json.py

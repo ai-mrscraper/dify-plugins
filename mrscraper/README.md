@@ -2,7 +2,7 @@
 
 Use MrScraper in Dify Agents, Chatflows, and Workflows through seven tools: **Status**, **Scrape HTML**, **Scrape Markdown**, **Get screenshot**, **Scrape brand**, **Scrape JSON**, and **Web search**. The plugin calls the MrScraper HTTPS API directly with `httpx`. Descriptions, parameter meanings, and defaults follow the [MrScraper API reference](https://docs.mrscraper.com/docs/api/overview) shared by the MrScraper CLI, SDKs, and integrations.
 
-[Plugin source](https://github.com/ai-mrscraper/dify-plugins/tree/feat/mrscraper-0.4.0-source/mrscraper) · [Development guide](https://github.com/ai-mrscraper/dify-plugins/blob/feat/mrscraper-0.4.0-source/mrscraper/GUIDE.md) · [Privacy](PRIVACY.md)
+[Plugin source](https://github.com/ai-mrscraper/dify-plugins/tree/release-v0.5.0-source/mrscraper) · [Development guide](https://github.com/ai-mrscraper/dify-plugins/blob/release-v0.5.0-source/mrscraper/GUIDE.md) · [Privacy](PRIVACY.md)
 
 ## Setup
 
@@ -24,14 +24,14 @@ Your Dify deployment must allow outbound HTTPS connections to `api.mrscraper.com
 | [Scrape Markdown](#scrape-markdown) | `mrscraper_scrape_markdown` | Retrieve a page as clean Markdown. Browser rendering is optional. |
 | [Get screenshot](#get-screenshot) | `mrscraper_get_screenshot` | Capture a base64 PNG screenshot of the full page, the first viewport, or a custom viewport. Browser rendering is always enabled. |
 | [Scrape brand](#scrape-brand) | `mrscraper_scrape_brand` | Extract a website's colors, typography, logos, and social links as JSON. |
-| [Scrape JSON](#scrape-json) | `mrscraper_scrape_json` | Extract structured JSON from a page using a natural-language prompt. Append Json Schema: and a JSON schema to shape the output. |
+| [Scrape JSON](#scrape-json) | `mrscraper_scrape_json` | Extract structured JSON from a page using a natural-language prompt. |
 | [Web search](#web-search) | `mrscraper_web_search` | Search the web and return ranked results with titles, URLs, descriptions, and sources. |
 
 ## Shared parameters
 
-HTML, Markdown, screenshots, and JSON extraction share `url`, `timeout`, `wait_for_selector`, `geo_code`, `max_age`, and `max_retries`. Defaults are a 300-second timeout (up to 330) and a `max_age` of 0 milliseconds, which always scrapes fresh; `max_age` accepts up to 604800000 (7 days). Leave `geo_code` and `max_retries` empty to omit them, so the API loads the page from the United States with no retry limit. These tools always send `saveResult=true`, so their results are saved to the MrScraper dashboard; `tokenCap` is never sent.
+HTML, Markdown, screenshots, and JSON extraction share `url`, `timeout`, `wait_for_selector`, `geo_code`, `max_age`, `max_retries`, and `token_cap`. Defaults are a 300-second timeout (up to 330) and a `max_age` of 0 milliseconds, which always scrapes fresh; `max_age` accepts up to 604800000 (7 days). Leave `geo_code`, `max_retries`, and `token_cap` empty to omit them, so the API loads the page from the United States with no retry or token limit; a `token_cap` must be a whole number of at least 1. HTML, Markdown, and screenshots also accept `cookies`, which is trimmed, omitted when empty, and always sent as the last query field; requests with cookies skip the result cache. These tools always send `saveResult=true`, so their results are saved to the MrScraper dashboard.
 
-HTML, Markdown, and JSON extraction also accept `browser_rendering`, `warm_start`, and `block_resources`. `browser_rendering` is a select: `auto` (the default) leaves it out so the API loads the page without a browser first and switches to one if the request is blocked, `true` always renders, and `false` never does. `wait_for_selector` needs a rendered page, so do not combine it with `false`. A Scrape HTML screenshot sends `browserRendering=true` regardless of `browser_rendering`, and Get screenshot always renders in a browser.
+HTML, Markdown, and JSON extraction also accept `browser_rendering`, `warm_start`, and `block_resources`. `browser_rendering` is a select: `auto` (the default) leaves it out so the API loads the page without a browser first and switches to one if the request is blocked, `true` enables the browser, and `false` disables it unless required. Setting `wait_for_selector` always sends `browserRendering=true`, even when `false` is selected, because a selector needs a rendered page. Screenshots always render in a browser: Get screenshot sends `browserRendering=true`, and so does Scrape HTML when `screenshot` is `true`.
 
 Each tool adds its documented fixed request fields automatically: `html=true` and `markdown=false` for Scrape HTML; `markdown=true`, `html=false`, and `screenshot=false` for Scrape Markdown; `html=false`, `markdown=false`, and `browserRendering=true` after the area for Get screenshot; `saveResult=true` for the page tools; `action=brand-scraping` and `bundle=none` for Scrape brand; `agent=general` for Scrape JSON; and `action=websearch` for Web search.
 
@@ -81,17 +81,19 @@ Retrieve the raw HTML of a page. Browser rendering is optional.
 | Parameter | HTTP field | Type | Default | Description |
 | --- | --- | --- | --- | --- |
 | `url` | `url` | string | Required | Absolute HTTP or HTTPS URL of the page to process. |
-| `browser_rendering` | `browserRendering` | select: `auto`, `true`, `false` | `auto` (omitted) | Whether to load the page in a browser: true always does and false never does. Omit it to load the page without a browser first and switch to a browser automatically if the request is blocked. |
-| `timeout` | `timeout` | integer | `300` | Maximum seconds to wait for the scrape, from 1 to 330. The HTTP request allows 30 additional seconds. |
-| `warm_start` | `warmStart` | boolean | `false` | Whether to open the site's home page first to warm the session before loading the target URL. |
-| `block_resources` | `blockResources` | boolean | `false` | Whether to block images, fonts, and stylesheets while loading the page. |
-| `wait_for_selector` | `waitForSelector` | string | Omitted | CSS selector or text to wait for on the page before returning the result, up to 500 characters. |
+| `browser_rendering` | `browserRendering` | select: `auto`, `true`, `false` | `auto` (omitted) | Whether to load the page in a browser: true enables it, false disables it unless required. Omit to try without a browser first and switch automatically if blocked. waitForSelector forces true. |
+| `timeout` | `timeout` | integer | `300` | Maximum seconds to wait for the page to fully load before the request times out. Increase for slow or complex pages. |
+| `warm_start` | `warmStart` | boolean | `false` | Warm up session before going directly to the target URL. |
+| `block_resources` | `blockResources` | boolean | `false` | Block images, fonts, and stylesheets from loading. Speeds up scraping and reduces bandwidth usage. |
+| `wait_for_selector` | `waitForSelector` | string | Omitted | Pause until a specific CSS selector or text appears on the page. Useful for content that loads asynchronously after the initial page load. Requires a rendered page. Setting this parameter automatically forces browserRendering to true. |
 | `geo_code` | `geoCode` | string | Omitted | Two-letter country code to load the page from, sent in lowercase. |
-| `max_age` | `maxAge` | integer | `0` | Return a cached result of the same request when it is newer than the selected age. A cached result costs the same tokens as the original scrape. |
+| `max_age` | `maxAge` | integer | `0` | Return a cached result of the same request when it is newer than the selected age. Set to 0 to always fetch fresh results. A cached result costs the same tokens as the original scrape. |
 | `max_retries` | `maxRetries` | integer | Omitted | Maximum number of retries, as a nonnegative integer. Omit this parameter for no limit. |
-| `screenshot` | `screenshot` | string | `false` | Screenshot to capture with the HTML: false for none, full for the entire page, top for the first viewport, or a WIDTHxHEIGHT viewport from 100 to 3840 pixels with an optional -ZOOM percent from 25 to 300, such as 1280x800 or 1920x1080-75. Setting a screenshot also sends browserRendering=true. |
+| `screenshot` | `screenshot` | boolean | `false` | Capture a screenshot too (forces browser rendering). Set to true to include a screenshot, or false (default) for none. |
+| `token_cap` | `tokenCap` | integer | Omitted | Maximum total tokens the scrape and its retries can use. Automatic retries are bounded by this cap, so the total tokens for a single run stay at or below the value you set. Omit for no limit. |
+| `cookies` | `cookies` | string | Omitted | Cookies to send to the target site, as name=value pairs separated by semicolons (URL-encoded), for pages behind a login session. The gateway sends them as the Cookie header and never forwards the parameter itself. A standard Cookie request header works too; this parameter wins when both are sent. Requests with cookies skip the result cache. |
 
-The plugin sends `html=true` and `markdown=false`. Setting a screenshot also sends `browserRendering=true`, whatever `browser_rendering` is set to, and the API returns JSON with `html` and `screenshot`.
+The plugin sends `html=true` and `markdown=false`. `screenshot` defaults to `false`; setting it to `true` also sends `browserRendering=true`, whatever `browser_rendering` is set to, and the API returns JSON with `html` and `screenshot`. `token_cap` and `cookies` are sent only when set.
 
 Example input:
 
@@ -101,7 +103,9 @@ Example input:
   "browser_rendering": "true",
   "warm_start": true,
   "wait_for_selector": "body",
-  "timeout": 120
+  "timeout": 120,
+  "token_cap": 20,
+  "cookies": "cookie_name=value"
 }
 ```
 
@@ -121,16 +125,18 @@ Retrieve a page as clean Markdown. Browser rendering is optional.
 | Parameter | HTTP field | Type | Default | Description |
 | --- | --- | --- | --- | --- |
 | `url` | `url` | string | Required | Absolute HTTP or HTTPS URL of the page to process. |
-| `browser_rendering` | `browserRendering` | select: `auto`, `true`, `false` | `auto` (omitted) | Whether to load the page in a browser: true always does and false never does. Omit it to load the page without a browser first and switch to a browser automatically if the request is blocked. |
-| `timeout` | `timeout` | integer | `300` | Maximum seconds to wait for the scrape, from 1 to 330. The HTTP request allows 30 additional seconds. |
-| `warm_start` | `warmStart` | boolean | `false` | Whether to open the site's home page first to warm the session before loading the target URL. |
-| `block_resources` | `blockResources` | boolean | `false` | Whether to block images, fonts, and stylesheets while loading the page. |
-| `wait_for_selector` | `waitForSelector` | string | Omitted | CSS selector or text to wait for on the page before returning the result, up to 500 characters. |
+| `browser_rendering` | `browserRendering` | select: `auto`, `true`, `false` | `auto` (omitted) | Whether to load the page in a browser: true enables it, false disables it unless required. Omit to try without a browser first and switch automatically if blocked. waitForSelector forces true. |
+| `timeout` | `timeout` | integer | `300` | Maximum seconds to wait for the page to fully load before the request times out. Increase for slow or complex pages. |
+| `warm_start` | `warmStart` | boolean | `false` | Warm up session before going directly to the target URL. |
+| `block_resources` | `blockResources` | boolean | `false` | Block images, fonts, and stylesheets from loading. Speeds up scraping and reduces bandwidth usage. |
+| `wait_for_selector` | `waitForSelector` | string | Omitted | Pause until a specific CSS selector or text appears on the page. Useful for content that loads asynchronously after the initial page load. Requires a rendered page. Setting this parameter automatically forces browserRendering to true. |
 | `geo_code` | `geoCode` | string | Omitted | Two-letter country code to load the page from, sent in lowercase. |
-| `max_age` | `maxAge` | integer | `0` | Return a cached result of the same request when it is newer than the selected age. A cached result costs the same tokens as the original scrape. |
+| `max_age` | `maxAge` | integer | `0` | Return a cached result of the same request when it is newer than the selected age. Set to 0 to always fetch fresh results. A cached result costs the same tokens as the original scrape. |
 | `max_retries` | `maxRetries` | integer | Omitted | Maximum number of retries, as a nonnegative integer. Omit this parameter for no limit. |
+| `token_cap` | `tokenCap` | integer | Omitted | Maximum total tokens the scrape and its retries can use. Automatic retries are bounded by this cap, so the total tokens for a single run stay at or below the value you set. Omit for no limit. |
+| `cookies` | `cookies` | string | Omitted | Cookies to send to the target site, as name=value pairs separated by semicolons (URL-encoded), for pages behind a login session. The gateway sends them as the Cookie header and never forwards the parameter itself. A standard Cookie request header works too; this parameter wins when both are sent. Requests with cookies skip the result cache. |
 
-The plugin sends `markdown=true`, `html=false`, and `screenshot=false`.
+The plugin sends `markdown=true`, `html=false`, and `screenshot=false`. `token_cap` and `cookies` are sent only when set.
 
 Example input:
 
@@ -138,7 +144,9 @@ Example input:
 {
   "url": "https://example.com",
   "warm_start": true,
-  "max_age": 86400000
+  "max_age": 86400000,
+  "token_cap": 20,
+  "cookies": "cookie_name=value"
 }
 ```
 
@@ -151,14 +159,16 @@ Capture a base64 PNG screenshot of the full page, the first viewport, or a custo
 | Parameter | HTTP field | Type | Default | Description |
 | --- | --- | --- | --- | --- |
 | `url` | `url` | string | Required | Absolute HTTP or HTTPS URL of the page to process. |
-| `screenshot` | `screenshot` | string | `"full"` | Screenshot area to capture: full for the entire scroll height, top for the first viewport, or a WIDTHxHEIGHT viewport from 100 to 3840 pixels with an optional -ZOOM percent from 25 to 300, such as 1280x800 or 1920x1080-75. |
-| `timeout` | `timeout` | integer | `300` | Maximum seconds to wait for the scrape, from 1 to 330. The HTTP request allows 30 additional seconds. |
-| `wait_for_selector` | `waitForSelector` | string | Omitted | CSS selector or text to wait for on the page before returning the result, up to 500 characters. |
+| `screenshot` | `screenshot` | string | `"full"` | full (default) captures the entire scroll height, top captures the first viewport, or a custom size WIDTHxHEIGHT with optional -ZOOM, e.g. 1280x800 or 1920x1080-75. Width/height 100 to 3840, zoom 25 to 300. |
+| `timeout` | `timeout` | integer | `300` | Maximum seconds to wait for the page to fully load before the request times out. Increase for slow or complex pages. |
+| `wait_for_selector` | `waitForSelector` | string | Omitted | Pause until a specific CSS selector or text appears on the page. Useful for content that loads asynchronously after the initial page load. Requires a rendered page. Setting this parameter automatically forces browserRendering to true. |
 | `geo_code` | `geoCode` | string | Omitted | Two-letter country code to load the page from, sent in lowercase. |
-| `max_age` | `maxAge` | integer | `0` | Return a cached result of the same request when it is newer than the selected age. A cached result costs the same tokens as the original scrape. |
+| `max_age` | `maxAge` | integer | `0` | Return a cached result of the same request when it is newer than the selected age. Set to 0 to always fetch fresh results. A cached result costs the same tokens as the original scrape. |
 | `max_retries` | `maxRetries` | integer | Omitted | Maximum number of retries, as a nonnegative integer. Omit this parameter for no limit. |
+| `token_cap` | `tokenCap` | integer | Omitted | Maximum total tokens the scrape and its retries can use. Automatic retries are bounded by this cap, so the total tokens for a single run stay at or below the value you set. Omit for no limit. |
+| `cookies` | `cookies` | string | Omitted | Cookies to send to the target site, as name=value pairs separated by semicolons (URL-encoded), for pages behind a login session. The gateway sends them as the Cookie header and never forwards the parameter itself. A standard Cookie request header works too; this parameter wins when both are sent. Requests with cookies skip the result cache. |
 
-The plugin sends the `screenshot` area followed by `html=false`, `markdown=false`, and `browserRendering=true`; the outputs and browser rendering are not inputs. Any other `screenshot` value, including `false`, is rejected before a request is made.
+The plugin sends the `screenshot` area followed by `html=false`, `markdown=false`, and `browserRendering=true`; the outputs and browser rendering are not inputs. `screenshot` defaults to `full` and also accepts `top` or a `WIDTHxHEIGHT[-ZOOM]` viewport; any other value, including `false`, is rejected before a request is made. `token_cap` and `cookies` are sent only when set.
 
 Example input:
 
@@ -166,7 +176,9 @@ Example input:
 {
   "url": "https://example.com",
   "screenshot": "top",
-  "timeout": 120
+  "timeout": 120,
+  "token_cap": 20,
+  "cookies": "cookie_name=value"
 }
 ```
 
@@ -227,24 +239,25 @@ The API body contains `message` and a `data` object with `job_id`, `status`, `ur
 
 ## Scrape JSON
 
-Extract structured JSON from a page using a natural-language prompt. Append Json Schema: and a JSON schema to shape the output.
+Extract structured JSON from a page using a natural-language prompt.
 
 | Parameter | HTTP field | Type | Default | Description |
 | --- | --- | --- | --- | --- |
 | `url` | `url` | string | Required | Absolute HTTP or HTTPS URL of the page to process. |
-| `prompt` | `prompt` | string | `"Extract all data as complete as possible."` | Instructions describing the data to extract. Append Json Schema: and a JSON schema to shape the output. |
+| `prompt` | `prompt` | string | `"Extract all data as complete as possible."` | Describe the data shape you want back (e.g. fields like title, price, rating). This prompt only parses the scraped content. It cannot instruct the scraper flow itself. |
 | `html` | `html` | boolean | `true` | Whether to include the page HTML in the response. |
-| `browser_rendering` | `browserRendering` | select: `auto`, `true`, `false` | `auto` (omitted) | Whether to load the page in a browser: true always does and false never does. Omit it to load the page without a browser first and switch to a browser automatically if the request is blocked. |
-| `timeout` | `timeout` | integer | `300` | Maximum seconds to wait for the scrape, from 1 to 330. The HTTP request allows 30 additional seconds. |
-| `warm_start` | `warmStart` | boolean | `false` | Whether to open the site's home page first to warm the session before loading the target URL. |
-| `block_resources` | `blockResources` | boolean | `false` | Whether to block images, fonts, and stylesheets while loading the page. |
-| `wait_for_selector` | `waitForSelector` | string | Omitted | CSS selector or text to wait for on the page before returning the result, up to 500 characters. |
+| `browser_rendering` | `browserRendering` | select: `auto`, `true`, `false` | `auto` (omitted) | Whether to load the page in a browser: true enables it, false disables it unless required. Omit to try without a browser first and switch automatically if blocked. waitForSelector forces true. |
+| `timeout` | `timeout` | integer | `300` | Maximum seconds to wait for the page to fully load before the request times out. Increase for slow or complex pages. |
+| `warm_start` | `warmStart` | boolean | `false` | Warm up session before going directly to the target URL. |
+| `block_resources` | `blockResources` | boolean | `false` | Block images, fonts, and stylesheets from loading. Speeds up scraping and reduces bandwidth usage. |
+| `wait_for_selector` | `waitForSelector` | string | Omitted | Pause until a specific CSS selector or text appears on the page. Useful for content that loads asynchronously after the initial page load. Requires a rendered page. Setting this parameter automatically forces browserRendering to true. |
 | `geo_code` | `geoCode` | string | Omitted | Two-letter country code to load the page from, sent in lowercase. |
-| `max_age` | `maxAge` | integer | `0` | Return a cached result of the same request when it is newer than the selected age. A cached result costs the same tokens as the original scrape. |
+| `max_age` | `maxAge` | integer | `0` | Return a cached result of the same request when it is newer than the selected age. Set to 0 to always fetch fresh results. A cached result costs the same tokens as the original scrape. |
 | `max_retries` | `maxRetries` | integer | Omitted | Maximum number of retries, as a nonnegative integer. Omit this parameter for no limit. |
 | `screenshot` | `screenshot` | boolean | `false` | Whether to include a base64 screenshot in the response. |
+| `token_cap` | `tokenCap` | integer | Omitted | Maximum total tokens the scrape and its retries can use. Automatic retries are bounded by this cap, so the total tokens for a single run stay at or below the value you set. Omit for no limit. |
 
-The plugin sends `agent=general`. When the encoded `GET` URL would exceed 8,000 characters, the plugin sends `POST` instead, moving `url`, `prompt`, and `agent` to a JSON body.
+The plugin sends `agent=general`. `token_cap` is sent only when set, and the `screenshot` input does not change browser rendering. When the encoded `GET` URL would exceed 8,000 characters, the plugin sends `POST` instead, moving `url`, `prompt`, and `agent` to a JSON body; every other field stays in the query string.
 
 Example input:
 
@@ -252,7 +265,8 @@ Example input:
 {
   "url": "https://example.com",
   "prompt": "Extract the first 2 items with title and price. Json Schema: {\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"title\":{\"type\":\"string\"},\"price\":{\"type\":\"string\"}},\"required\":[\"title\",\"price\"]}}",
-  "browser_rendering": "true"
+  "browser_rendering": "true",
+  "token_cap": 20
 }
 ```
 
@@ -330,6 +344,8 @@ Page tools (HTML, Markdown, screenshot, and JSON) allow `timeout` plus 30 second
 
 ## Privacy and support
 
-Review [PRIVACY.md](PRIVACY.md) for the data sent to MrScraper, including URLs, queries, and prompts. Use content you are authorized to access and process.
+Review [PRIVACY.md](PRIVACY.md) for the data sent to MrScraper, including URLs, queries, prompts, and cookies. Use content and cookies you are authorized to access and process.
 
-For plugin development, see the [source](https://github.com/ai-mrscraper/dify-plugins/tree/feat/mrscraper-0.4.0-source/mrscraper) and [GUIDE.md](https://github.com/ai-mrscraper/dify-plugins/blob/feat/mrscraper-0.4.0-source/mrscraper/GUIDE.md). Contact `support@mrscraper.com` for support.
+In Dify Agent apps, `cookies` is a model-filled tool input: the model writes the value into its tool call, so the cookies are produced by and visible to your model provider and may appear in Dify's execution history. Use short-lived or least-privilege cookies.
+
+For plugin development, see the [source](https://github.com/ai-mrscraper/dify-plugins/tree/release-v0.5.0-source/mrscraper) and [GUIDE.md](https://github.com/ai-mrscraper/dify-plugins/blob/release-v0.5.0-source/mrscraper/GUIDE.md). Contact `support@mrscraper.com` for support.

@@ -19,7 +19,7 @@ credentials_for_provider:
     placeholder:
       en_US: Enter your MrScraper API token
     help:
-      en_US: Create or copy an API token from your MrScraper account.
+      en_US: API key used to authenticate the request.
     url: https://app.mrscraper.com
 tools:
 - tools/mrscraper_status.yaml

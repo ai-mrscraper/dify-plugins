@@ -1,4 +1,4 @@
-version: 0.4.0
+version: 0.5.0
 type: plugin
 author: ai-mrscraper
 name: mrscraper
@@ -30,7 +30,7 @@ tags:
   - search
   - rag
 privacy: PRIVACY.md
-repo: https://github.com/ai-mrscraper/dify-plugins/tree/feat/mrscraper-0.4.0-source/mrscraper
+repo: https://github.com/ai-mrscraper/dify-plugins/tree/release-v0.5.0-source/mrscraper
 contact: support@mrscraper.com
 network:
   domains:
