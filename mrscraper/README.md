@@ -88,7 +88,7 @@ Retrieve the raw HTML of a page. Browser rendering is optional.
 | `wait_for_selector` | `waitForSelector` | string | Omitted | Pause until a specific CSS selector or text appears on the page. Useful for content that loads asynchronously after the initial page load. Requires a rendered page. Setting this parameter automatically forces browserRendering to true. |
 | `geo_code` | `geoCode` | string | Omitted | Two-letter country code to load the page from, sent in lowercase. |
 | `max_age` | `maxAge` | integer | `0` | Return a cached result of the same request when it is newer than the selected age. Set to 0 to always fetch fresh results. A cached result costs the same tokens as the original scrape. |
-| `max_retries` | `maxRetries` | integer | Omitted | Maximum number of retries, as a nonnegative integer. Omit this parameter for no limit. |
+| `max_retries` | `maxRetries` | integer | Omitted | Maximum number of retries, as a non-negative integer. Omit this parameter for no limit. |
 | `screenshot` | `screenshot` | boolean | `false` | Capture a screenshot too (forces browser rendering). Set to true to include a screenshot, or false (default) for none. |
 | `token_cap` | `tokenCap` | integer | Omitted | Maximum total tokens the scrape and its retries can use. Automatic retries are bounded by this cap, so the total tokens for a single run stay at or below the value you set. Omit for no limit. |
 | `cookies` | `cookies` | string | Omitted | Cookies to send to the target site, as name=value pairs separated by semicolons (URL-encoded), for pages behind a login session. The gateway sends them as the Cookie header and never forwards the parameter itself. A standard Cookie request header works too; this parameter wins when both are sent. Requests with cookies skip the result cache. |
@@ -132,7 +132,7 @@ Retrieve a page as clean Markdown. Browser rendering is optional.
 | `wait_for_selector` | `waitForSelector` | string | Omitted | Pause until a specific CSS selector or text appears on the page. Useful for content that loads asynchronously after the initial page load. Requires a rendered page. Setting this parameter automatically forces browserRendering to true. |
 | `geo_code` | `geoCode` | string | Omitted | Two-letter country code to load the page from, sent in lowercase. |
 | `max_age` | `maxAge` | integer | `0` | Return a cached result of the same request when it is newer than the selected age. Set to 0 to always fetch fresh results. A cached result costs the same tokens as the original scrape. |
-| `max_retries` | `maxRetries` | integer | Omitted | Maximum number of retries, as a nonnegative integer. Omit this parameter for no limit. |
+| `max_retries` | `maxRetries` | integer | Omitted | Maximum number of retries, as a non-negative integer. Omit this parameter for no limit. |
 | `token_cap` | `tokenCap` | integer | Omitted | Maximum total tokens the scrape and its retries can use. Automatic retries are bounded by this cap, so the total tokens for a single run stay at or below the value you set. Omit for no limit. |
 | `cookies` | `cookies` | string | Omitted | Cookies to send to the target site, as name=value pairs separated by semicolons (URL-encoded), for pages behind a login session. The gateway sends them as the Cookie header and never forwards the parameter itself. A standard Cookie request header works too; this parameter wins when both are sent. Requests with cookies skip the result cache. |
 
@@ -164,7 +164,7 @@ Capture a base64 PNG screenshot of the full page, the first viewport, or a custo
 | `wait_for_selector` | `waitForSelector` | string | Omitted | Pause until a specific CSS selector or text appears on the page. Useful for content that loads asynchronously after the initial page load. Requires a rendered page. Setting this parameter automatically forces browserRendering to true. |
 | `geo_code` | `geoCode` | string | Omitted | Two-letter country code to load the page from, sent in lowercase. |
 | `max_age` | `maxAge` | integer | `0` | Return a cached result of the same request when it is newer than the selected age. Set to 0 to always fetch fresh results. A cached result costs the same tokens as the original scrape. |
-| `max_retries` | `maxRetries` | integer | Omitted | Maximum number of retries, as a nonnegative integer. Omit this parameter for no limit. |
+| `max_retries` | `maxRetries` | integer | Omitted | Maximum number of retries, as a non-negative integer. Omit this parameter for no limit. |
 | `token_cap` | `tokenCap` | integer | Omitted | Maximum total tokens the scrape and its retries can use. Automatic retries are bounded by this cap, so the total tokens for a single run stay at or below the value you set. Omit for no limit. |
 | `cookies` | `cookies` | string | Omitted | Cookies to send to the target site, as name=value pairs separated by semicolons (URL-encoded), for pages behind a login session. The gateway sends them as the Cookie header and never forwards the parameter itself. A standard Cookie request header works too; this parameter wins when both are sent. Requests with cookies skip the result cache. |
 
@@ -253,7 +253,7 @@ Extract structured JSON from a page using a natural-language prompt.
 | `wait_for_selector` | `waitForSelector` | string | Omitted | Pause until a specific CSS selector or text appears on the page. Useful for content that loads asynchronously after the initial page load. Requires a rendered page. Setting this parameter automatically forces browserRendering to true. |
 | `geo_code` | `geoCode` | string | Omitted | Two-letter country code to load the page from, sent in lowercase. |
 | `max_age` | `maxAge` | integer | `0` | Return a cached result of the same request when it is newer than the selected age. Set to 0 to always fetch fresh results. A cached result costs the same tokens as the original scrape. |
-| `max_retries` | `maxRetries` | integer | Omitted | Maximum number of retries, as a nonnegative integer. Omit this parameter for no limit. |
+| `max_retries` | `maxRetries` | integer | Omitted | Maximum number of retries, as a non-negative integer. Omit this parameter for no limit. |
 | `screenshot` | `screenshot` | boolean | `false` | Whether to include a base64 screenshot in the response. |
 | `token_cap` | `tokenCap` | integer | Omitted | Maximum total tokens the scrape and its retries can use. Automatic retries are bounded by this cap, so the total tokens for a single run stay at or below the value you set. Omit for no limit. |
 

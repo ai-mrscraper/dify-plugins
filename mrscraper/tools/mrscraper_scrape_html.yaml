@@ -120,8 +120,8 @@ parameters:
   label:
     en_US: Max Retries
   human_description:
-    en_US: Maximum number of retries, as a nonnegative integer. Omit this parameter for no limit.
-  llm_description: Maximum number of retries, as a nonnegative integer. Omit this parameter for no limit.
+    en_US: Maximum number of retries, as a non-negative integer. Omit this parameter for no limit.
+  llm_description: Maximum number of retries, as a non-negative integer. Omit this parameter for no limit.
   form: llm
   min: 0
   precision: 0
